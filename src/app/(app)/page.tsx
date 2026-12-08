@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDownCircle, ArrowUpCircle, CalendarDays, AlertTriangle } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, CalendarDays, AlertTriangle, Bell } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { formatMoney, monthRange, today, weekStart } from "@/lib/format";
-import type { Budget, Transaction } from "@/lib/types";
+import { formatMoney, monthRange, prettyDate, toISODate, today, weekStart } from "@/lib/format";
+import type { BillReminder, Budget, Transaction } from "@/lib/types";
 import { useData } from "@/components/DataProvider";
 import TxnRow from "@/components/TxnRow";
 
@@ -13,26 +13,50 @@ type Lite = Pick<Transaction, "type" | "amount" | "account_id">;
 
 export default function DashboardPage() {
   const supabase = useMemo(() => createClient(), []);
-  const { version, accounts, currency, catById } = useData();
+  const { version, accounts, currency, catById, openForm } = useData();
   const [monthTxns, setMonthTxns] = useState<Transaction[]>([]);
   const [allLite, setAllLite] = useState<Lite[]>([]);
   const [recent, setRecent] = useState<Transaction[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [upcomingBills, setUpcomingBills] = useState<BillReminder[]>([]);
+  const [showDailyPrompt, setShowDailyPrompt] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const { start, end } = monthRange();
+    const weekAhead = toISODate(new Date(Date.now() + 7 * 86400000));
     Promise.all([
       supabase.from("transactions").select("*").gte("txn_date", start).lte("txn_date", end),
       supabase.from("transactions").select("type,amount,account_id"),
       supabase.from("transactions").select("*").order("txn_date", { ascending: false }).order("created_at", { ascending: false }).limit(8),
       supabase.from("budgets").select("*"),
-    ]).then(([m, a, r, b]) => {
-      setMonthTxns((m.data as Transaction[]) ?? []);
+      supabase.from("bill_reminders").select("*").eq("paid", false).lte("due_date", weekAhead).order("due_date"),
+    ]).then(([m, a, r, b, bills]) => {
+      const mData = (m.data as Transaction[]) ?? [];
+      setMonthTxns(mData);
       setAllLite((a.data as Lite[]) ?? []);
       setRecent((r.data as Transaction[]) ?? []);
       setBudgets((b.data as Budget[]) ?? []);
+      setUpcomingBills((bills.data as BillReminder[]) ?? []);
       setLoading(false);
+
+      // Check daily log reminder
+      if (localStorage.getItem("daily_reminder_on") === "1") {
+        const target = localStorage.getItem("daily_reminder_time") || "21:00";
+        const now = new Date();
+        const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        const tStr = today();
+        const hasToday = mData.some((x) => x.txn_date === tStr);
+        if (!hasToday && hhmm >= target) {
+          setShowDailyPrompt(true);
+          if (typeof Notification !== "undefined" && Notification.permission === "granted" && localStorage.getItem("daily_notified") !== tStr) {
+            new Notification("Expense Tracker", { body: "Did you log today's expenses?" });
+            localStorage.setItem("daily_notified", tStr);
+          }
+        } else {
+          setShowDailyPrompt(false);
+        }
+      }
     });
   }, [supabase, version]);
 
@@ -91,6 +115,33 @@ export default function DashboardPage() {
           </div>
         ))}
       </div>
+
+      {showDailyPrompt && (
+        <div className="card p-4 border-emerald-500/50 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm">
+            <Bell size={18} className="text-emerald-600 shrink-0" />
+            <span>You haven&apos;t logged any expenses today yet.</span>
+          </div>
+          <button onClick={() => openForm()} className="btn-primary text-xs px-3 py-1.5 shrink-0">Log now</button>
+        </div>
+      )}
+
+      {upcomingBills.length > 0 && (
+        <div className="card p-4 border-amber-400/60">
+          <div className="flex items-center justify-between mb-2">
+            <span className="flex items-center gap-2 font-medium text-amber-600"><Bell size={18} /> Upcoming bills</span>
+            <Link href="/goals" className="text-xs text-emerald-600">Manage</Link>
+          </div>
+          <div className="space-y-1 text-sm">
+            {upcomingBills.map((b) => (
+              <div key={b.id} className="flex justify-between">
+                <span>{b.title} <span className={`text-xs ${b.due_date < t ? "text-red-500 font-medium" : "text-muted"}`}>({b.due_date < t ? "overdue · " : ""}{prettyDate(b.due_date)})</span></span>
+                <span className="font-medium">{formatMoney(Number(b.amount), currency)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {alerts.length > 0 && (
         <div className="card p-4 border-amber-400/60">

@@ -54,3 +54,21 @@ export interface SheetSettings {
   last_error: string | null;
 }
 
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  icon: string;
+  target_amount: number;
+  saved_amount: number;
+  target_date: string | null;
+}
+
+export interface BillReminder {
+  id: string;
+  title: string;
+  amount: number;
+  due_date: string;
+  repeat_monthly: boolean;
+  paid: boolean;
+}
+

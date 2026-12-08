@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, List, PieChart, Target, Settings, Plus, Moon, Sun, LogOut, Wallet } from "lucide-react";
+import { LayoutDashboard, List, PieChart, Target, PiggyBank, Settings, Plus, Moon, Sun, LogOut, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useData } from "./DataProvider";
@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/transactions", label: "Transactions", icon: List },
   { href: "/reports", label: "Reports", icon: PieChart },
   { href: "/budgets", label: "Budgets", icon: Target },
+  { href: "/goals", label: "Goals", icon: PiggyBank },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -80,7 +81,7 @@ export default function Nav() {
       </header>
 
       {/* Mobile bottom nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-6 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
         {LINKS.map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} className={`flex flex-col items-center py-2 text-[10px] ${active(href) ? "text-emerald-600" : "text-muted"}`}>
             <Icon size={20} /> {label}
