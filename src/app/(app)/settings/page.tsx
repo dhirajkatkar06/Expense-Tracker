@@ -142,6 +142,9 @@ export default function SettingsPage() {
               <ExternalLink size={16} /> Open my sheet
             </a>
           )}
+          <button type="button" onClick={reconnectGoogle} className="btn-ghost text-xs">
+            Reconnect Google
+          </button>
         </div>
 
         {msg && <p className="text-sm">{msg}</p>}

@@ -248,7 +248,11 @@ export async function syncUser(admin: SupabaseClient, userId: string, months: st
     });
     return { ok: true as const, url };
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
+    const raw = e instanceof Error ? e.message : String(e);
+    const message =
+      raw.includes("insufficient") || raw.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT")
+        ? "Google Drive permission was not granted. Click 'Reconnect Google' and check the box for Google Drive access."
+        : raw;
     await admin.from("sheet_settings").upsert({
       user_id: userId,
       spreadsheet_id: settings?.spreadsheet_id ?? null,
